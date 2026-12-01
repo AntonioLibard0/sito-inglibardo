@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0f1417">
+<title>IO Agent · Demo</title>
+<style>
+  :root{
+    --bg:#0f1417; --card:#171e22; --line:#26313a; --txt:#e6edf1; --mut:#8a9aa6;
+    --acc:#2fc4a5; --acc2:#1e8f78; --warn:#f2b84b; --err:#f06a6a; --ai:#7fb4ff;
+    --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--txt);
+    font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  body{min-height:100dvh;display:flex;flex-direction:column}
+  header{display:flex;align-items:center;justify-content:space-between;
+    padding:14px 16px 10px;padding-top:max(14px,env(safe-area-inset-top))}
+  .brand{font-weight:700;font-size:19px;letter-spacing:.2px}
+  .brand span{color:var(--acc);font-weight:600}
+  .pill{display:inline-flex;align-items:center;gap:7px;font-size:13px;color:var(--mut)}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--err)}
+  .on .dot{background:var(--acc);box-shadow:0 0 8px var(--acc)}
+  .on{color:var(--txt)}
+  button{font:inherit;border:0;border-radius:12px;padding:12px 14px;cursor:pointer;
+    background:var(--line);color:var(--txt);font-weight:600}
+  button:active{transform:translateY(1px)}
+  button:disabled{opacity:.4}
+  .primary{background:var(--acc);color:#04211b}
+  .wide{width:100%}
+  nav{display:flex;gap:6px;padding:0 16px 10px}
+  nav button{flex:1;background:transparent;border:1px solid var(--line);color:var(--mut);padding:10px}
+  nav button.sel{background:var(--card);color:var(--txt);border-color:var(--acc2)}
+  main{flex:1;display:flex;flex-direction:column;padding:0 16px 16px;min-height:0}
+  section{display:flex;flex-direction:column;gap:12px;flex:1;min-height:0}
+  section[hidden]{display:none}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+  h2{margin:0 0 10px;font-size:13px;text-transform:uppercase;letter-spacing:.8px;color:var(--mut)}
+  dl{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:0 0 12px;font-size:15px}
+  dt{color:var(--mut)} dd{margin:0;font-family:var(--mono);font-size:14px;word-break:break-all}
+  .ok{color:var(--acc)} .ko{color:var(--err)} .mid{color:var(--warn)}
+  label{display:block;font-size:13px;color:var(--mut);margin:0 0 4px}
+  input,select{width:100%;font:inherit;color:var(--txt);background:var(--bg);
+    border:1px solid var(--line);border-radius:10px;padding:11px 12px;margin-bottom:10px}
+  input:focus,select:focus{outline:none;border-color:var(--acc)}
+  .pw{position:relative} .pw button{position:absolute;right:6px;top:5px;padding:7px 10px;font-size:13px}
+  .cmds{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .cmds button{padding:14px 6px}
+  #bStart{background:var(--acc);color:#04211b}
+  #bStop{background:#3a2326;color:#ffb3b3}
+  #bReset{background:#3a3222;color:#ffe0a0}
+  #log{flex:1;min-height:260px;margin:0;overflow:auto;background:#0a0e10;
+    border:1px solid var(--line);border-radius:14px;padding:10px 12px;
+    font:12.5px/1.45 var(--mono);white-space:pre-wrap;word-break:break-word}
+  #log .ai{color:var(--ai)} #log .warn{color:var(--warn)} #log .err{color:var(--err)}
+  #log .min{color:var(--acc);font-weight:700} #log .ble{color:var(--mut)}
+  .row{display:flex;align-items:center;justify-content:space-between;font-size:13px;color:var(--mut)}
+  .row label{display:flex;gap:6px;align-items:center;margin:0}
+  .row input{width:auto;margin:0}
+  .row button{padding:7px 12px;font-size:13px}
+  #avviso{display:none;margin:0 16px 12px;padding:12px;border-radius:12px;
+    background:#3a2326;color:#ffd0d0;font-size:14px}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">IO Agent <span>demo</span></div>
+  <div style="display:flex;gap:10px;align-items:center">
+    <span id="pill" class="pill"><span class="dot"></span><span id="pillTxt">Non connesso</span></span>
+    <button id="bConn" class="primary">Connetti</button>
+  </div>
+</header>
+<div id="avviso"></div>
+
+<nav>
+  <button data-tab="tConf" class="sel">Configurazione</button>
+  <button data-tab="tTerm">Terminale</button>
+</nav>
+
+<main>
+  <section id="tConf">
+    <div class="card">
+      <h2>Stato Raspberry</h2>
+      <dl>
+        <dt>IP Raspberry</dt><dd id="sIp">–</dd>
+        <dt>Wi-Fi</dt><dd id="sWifi">–</dd>
+        <dt>PC in uso</dt><dd id="sPc">–</dd>
+        <dt>Ollama</dt><dd id="sOllama">–</dd>
+        <dt>Demo</dt><dd id="sDemo">–</dd>
+      </dl>
+      <button id="bStatus" class="wide" disabled>Aggiorna stato</button>
+    </div>
+
+    <div class="card">
+      <h2>Rete Wi-Fi</h2>
+      <label for="ssid">Nome rete (SSID)</label>
+      <input id="ssid" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <label for="psk">Password</label>
+      <div class="pw">
+        <input id="psk" type="password" autocomplete="off">
+        <button id="bEye" type="button">Mostra</button>
+      </div>
+      <button id="bWifi" class="wide primary" disabled>Collega la Raspberry</button>
+    </div>
+
+    <div class="card">
+      <h2>PC con Ollama</h2>
+      <label for="pcNome">PC</label>
+      <select id="pcNome">
+        <option value="fisso">PC fisso</option>
+        <option value="portatile">Portatile</option>
+      </select>
+      <label for="pcIp">Indirizzo IP del PC</label>
+      <input id="pcIp" inputmode="decimal" placeholder="192.168.1.100" autocomplete="off">
+      <button id="bPc" class="wide primary" disabled>Imposta PC</button>
+    </div>
+  </section>
+
+  <section id="tTerm" hidden>
+    <div class="cmds">
+      <button id="bStart" disabled>Avvia</button>
+      <button id="bStop" disabled>Ferma</button>
+      <button id="bReset" disabled>Reset</button>
+    </div>
+    <pre id="log"></pre>
+    <div class="row">
+      <label><input type="checkbox" id="auto" checked> Scorrimento automatico</label>
+      <button id="bClear">Pulisci</button>
+    </div>
+  </section>
+</main>
+
+<script>
+const NUS = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
+const RX  = "6e400002-b5a3-f393-e0a9-e50e24dcca9e";   // telefono -> Raspberry
+const TX  = "6e400003-b5a3-f393-e0a9-e50e24dcca9e";   // Raspberry -> telefono
+
+const $ = id => document.getElementById(id);
+let device = null, rx = null, coda = Promise.resolve();
+let decoder = new TextDecoder(), buffer = "";
+
+// ---------- schede
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("nav button").forEach(x => x.classList.toggle("sel", x === b));
+  document.querySelectorAll("main section").forEach(s => s.hidden = s.id !== b.dataset.tab);
+});
+
+// ---------- memoria leggera (no password)
+const mem = {
+  get(k){ try { return localStorage.getItem("ioagent_" + k) || ""; } catch { return ""; } },
+  set(k, v){ try { localStorage.setItem("ioagent_" + k, v); } catch {} }
+};
+$("ssid").value = mem.get("ssid");
+$("pcNome").value = mem.get("pcNome") || "fisso";
+$("pcIp").value = mem.get("ip_" + $("pcNome").value);
+$("pcNome").onchange = () => $("pcIp").value = mem.get("ip_" + $("pcNome").value);
+
+// ---------- supporto
+if (!navigator.bluetooth) {
+  const a = $("avviso");
+  a.style.display = "block";
+  a.textContent = "Questo browser non supporta Web Bluetooth. Apri la pagina con Chrome su Android (indirizzo https).";
+  $("bConn").disabled = true;
+}
+
+// ---------- terminale
+function riga(t) {
+  if (t.startsWith("STATUS ")) {
+    try { mostraStato(JSON.parse(t.slice(7))); } catch {}
+    t = "[STATO] aggiornato";
+  }
+  const span = document.createElement("span");
+  if (/^\[(AI)\]|RISPOSTA DI OLLAMA|^Spiegazione|^Sequenza filtrata|^=+$/.test(t)) span.className = "ai";
+  else if (/^\[(AVVISO|CHECK)\]/.test(t) && /NON|errat/i.test(t)) span.className = "warn";
+  else if (/^\[(AVVISO)\]/.test(t)) span.className = "warn";
+  else if (/^\[ERRORE\]|Traceback|Error/.test(t)) span.className = "err";
+  else if (/^--- Minuto/.test(t)) span.className = "min";
+  else if (/^\[(BLE|STATO)\]/.test(t)) span.className = "ble";
+  span.textContent = t + "\n";
+  const log = $("log");
+  log.appendChild(span);
+  while (log.childNodes.length > 1500) log.removeChild(log.firstChild);
+  if ($("auto").checked) log.scrollTop = log.scrollHeight;
+}
+$("bClear").onclick = () => $("log").textContent = "";
+
+function mostraStato(s) {
+  $("sIp").textContent = s.ip || "nessuno";
+  $("sWifi").textContent = s.wifi || "non collegata";
+  $("sPc").textContent = s.pc ? `${s.pc} (${s.ip_pc || "?"})` : "–";
+  const o = $("sOllama");
+  o.textContent = s.ollama || "–";
+  o.className = s.ollama === "OK" ? "ok" : (s.ollama || "").startsWith("manca") ? "mid" : "ko";
+  const d = $("sDemo");
+  d.textContent = s.demo || "–";
+  d.className = s.demo === "in esecuzione" ? "ok" : "";
+}
+
+// ---------- Bluetooth
+function setConnesso(on) {
+  $("pill").classList.toggle("on", on);
+  $("pillTxt").textContent = on ? (device?.name || "Connesso") : "Non connesso";
+  $("bConn").textContent = on ? "Disconnetti" : (device ? "Riconnetti" : "Connetti");
+  ["bStatus","bWifi","bPc","bStart","bStop","bReset"].forEach(id => $(id).disabled = !on);
+}
+
+async function collega() {
+  const server = await device.gatt.connect();
+  const srv = await server.getPrimaryService(NUS);
+  rx = await srv.getCharacteristic(RX);
+  const tx = await srv.getCharacteristic(TX);
+  decoder = new TextDecoder(); buffer = "";
+  tx.addEventListener("characteristicvaluechanged", e => {
+    buffer += decoder.decode(e.target.value, { stream: true });
+    let i;
+    while ((i = buffer.indexOf("\n")) >= 0) {
+      riga(buffer.slice(0, i).replace(/\r$/, ""));
+      buffer = buffer.slice(i + 1);
+    }
+  });
+  await tx.startNotifications();
+  setConnesso(true);
+  riga("[BLE] Connesso a " + (device.name || "Raspberry"));
+  invia("status");
+}
+
+$("bConn").onclick = async () => {
+  try {
+    if (device?.gatt.connected) { device.gatt.disconnect(); return; }
+    if (!device) {
+      device = await navigator.bluetooth.requestDevice({
+        filters: [{ namePrefix: "IOAgent" }, { services: [NUS] }],
+        optionalServices: [NUS]
+      });
+      device.addEventListener("gattserverdisconnected", () => {
+        rx = null; setConnesso(false); riga("[BLE] Disconnesso.");
+      });
+    }
+    await collega();
+  } catch (e) {
+    if (e.name !== "NotFoundError") riga("[ERRORE] Bluetooth: " + e.message);
+    setConnesso(false);
+  }
+};
+
+// invio in coda: un'operazione GATT alla volta
+function invia(testo) {
+  coda = coda.then(async () => {
+    if (!rx) return;
+    const dati = new TextEncoder().encode(testo + "\n");
+    for (let i = 0; i < dati.length; i += 180) {
+      await rx.writeValueWithResponse(dati.slice(i, i + 180));
+    }
+  }).catch(e => riga("[ERRORE] Invio: " + e.message));
+  return coda;
+}
+
+// ---------- comandi
+$("bStatus").onclick = () => invia("status");
+$("bStart").onclick  = () => invia("start");
+$("bStop").onclick   = () => invia("stop");
+$("bReset").onclick  = () => invia("reset");
+
+$("bEye").onclick = () => {
+  const p = $("psk"), vis = p.type === "password";
+  p.type = vis ? "text" : "password";
+  $("bEye").textContent = vis ? "Nascondi" : "Mostra";
+};
+
+$("bWifi").onclick = () => {
+  const ssid = $("ssid").value.trim();
+  if (!ssid) { alertCampo("ssid"); return; }
+  mem.set("ssid", ssid);
+  invia(JSON.stringify({ cmd: "wifi", ssid, psk: $("psk").value }));
+  riga(`[BLE] Richiesta di collegamento a '${ssid}' inviata...`);
+};
+
+$("bPc").onclick = () => {
+  const nome = $("pcNome").value, ip = $("pcIp").value.trim();
+  if (!/^(\d{1,3}\.){3}\d{1,3}$/.test(ip)) { alertCampo("pcIp"); return; }
+  mem.set("pcNome", nome); mem.set("ip_" + nome, ip);
+  invia(JSON.stringify({ cmd: "pc", nome, ip }));
+};
+
+function alertCampo(id) {
+  const el = $(id);
+  el.style.borderColor = "var(--err)"; el.focus();
+  setTimeout(() => el.style.borderColor = "", 1500);
+}
+</script>
+</body>
+</html>
